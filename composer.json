@@ -1,0 +1,44 @@
+{
+    "name": "media-maven/mails",
+    "description": "Client for the Maven Mails API: send, sendBatch, get, listDomains, listMessages.",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.2",
+        "ext-curl": "*",
+        "ext-json": "*"
+    },
+    "require-dev": {
+        "illuminate/mail": "^11.0|^12.0|^13.0",
+        "illuminate/support": "^11.0|^12.0|^13.0",
+        "phpunit/phpunit": "^11.0",
+        "symfony/mailer": "^6.4|^7.0"
+    },
+    "suggest": {
+        "symfony/mailer": "Required by the Laravel transport (MediaMaven\\Mails\\Laravel\\MailsTransport); Laravel already ships it through illuminate/mail."
+    },
+    "autoload": {
+        "psr-4": {
+            "MediaMaven\\Mails\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "MediaMaven\\Mails\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "lint": "find src tests -name '*.php' -print0 | xargs -0 -n1 php -l"
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "MediaMaven\\Mails\\Laravel\\MailsServiceProvider"
+            ]
+        }
+    }
+}
