@@ -5,7 +5,7 @@ PHP client for the Maven Mails API. Requires PHP 8.2+ and `ext-curl`. The Larave
 ```php
 use MediaMaven\Mails\MailsClient;
 
-$mails = new MailsClient(); // reads MAILS_API_URL, MAILS_API_KEY and MAILS_FROM
+$mails = new MailsClient(); // reads MAILS_API_URL, MAILS_API_KEY, MAILS_FROM and MAILS_SENDER
 // or: new MailsClient('https://mails.example.com', 'mmail_live_...', 'Acme <hello@example.com>');
 
 $result = $mails->send([
@@ -15,7 +15,7 @@ $result = $mails->send([
 ], idempotencyKey: 'welcome-user-42'); // ['id' => 'msg_...', 'status' => 'queued']
 ```
 
-A missing API URL or key throws `InvalidArgumentException`. `from` on an email wins over the configured default.
+A missing API URL or key throws `InvalidArgumentException`. A sender profile is an address the organization registered in Maven Mails; name it by its key with `sender` (on the email, as the `$sender` constructor argument, or `MAILS_SENDER`) and the server sends from its address and display name. `from` or `sender` on an email wins over the configured defaults; the default `sender` wins over the default `from`. `$sender` is the last constructor argument, so pass it by name. Mail from an address that is not a profile is rejected when the organization enforces profiles (`sender_not_allowed`, `sender_not_found`).
 
 ## Methods
 
@@ -25,9 +25,10 @@ A missing API URL or key throws `InvalidArgumentException`. `from` on an email w
 | `sendBatch(array $emails, ?string $idempotencyKey = null)` | One entry per email, in order: a send result, or `['error' => ['code', 'message']]` for an email the API rejected (it does not throw) |
 | `get(string $id)` | The message, with its `events` |
 | `listDomains()` | A list of `id`, `name`, `status`, `verifiedAt`, `recordsFound`, `recordsTotal` |
+| `listSenders()` | A list of `key`, `address`, `displayName`, `replyTo`, `domain` |
 | `listMessages(array $filters = [])` | `['data' => [...messages], 'nextCursor' => ?string]` |
 
-Email keys: `from`, `to`, `cc`, `bcc`, `replyTo`, `subject`, `html`, `text`, `headers`, `tags`, `attachments` (each `filename`, base64 `content`, `contentType`).
+Email keys: `from`, `sender`, `to`, `cc`, `bcc`, `replyTo`, `subject`, `html`, `text`, `headers`, `tags`, `attachments` (each `filename`, base64 `content`, `contentType`).
 Keys are camelCase in PHP and converted to the API's snake_case; the contents of `headers`, `tags` and event `detail` are never rewritten.
 
 `listMessages` filters (all optional): `from`, `domain`, `status`, `after`, `before` (ISO 8601 with offset), `limit`, `cursor`. An unknown filter throws `InvalidArgumentException`.

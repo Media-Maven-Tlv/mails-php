@@ -13,13 +13,13 @@ namespace MediaMaven\Mails;
 final class Wire
 {
     /**
-     * @param array<string, mixed> $email camelCase input
+     * @param array<string, mixed> $email camelCase input; `from` and `sender` (a sender profile key) are alternatives
      * @return array<string, mixed>
      */
-    public static function emailToWire(array $email, ?string $defaultFrom): array
+    public static function emailToWire(array $email, ?string $defaultFrom, ?string $defaultSender = null): array
     {
         $wire = $email;
-        unset($wire['replyTo'], $wire['attachments'], $wire['from']);
+        unset($wire['replyTo'], $wire['attachments'], $wire['from'], $wire['sender']);
         // PHP encodes an empty array as a JSON list; the API wants an object here, so "none" is left out.
         foreach (['headers', 'tags'] as $map) {
             if (($wire[$map] ?? null) === []) {
@@ -27,9 +27,15 @@ final class Wire
             }
         }
 
-        $from = $email['from'] ?? $defaultFrom;
+        // The defaults apply only when the email names neither `from` nor `sender`; the default sender wins over the default from.
+        $named = ($email['from'] ?? null) !== null || ($email['sender'] ?? null) !== null;
+        $from = $named ? ($email['from'] ?? null) : ($defaultSender === null ? $defaultFrom : null);
+        $sender = $named ? ($email['sender'] ?? null) : $defaultSender;
         if ($from !== null) {
             $wire['from'] = $from;
+        }
+        if ($sender !== null) {
+            $wire['sender'] = $sender;
         }
         if (array_key_exists('replyTo', $email)) {
             $wire['reply_to'] = $email['replyTo'];
@@ -98,6 +104,21 @@ final class Wire
      * @param array<string, mixed> $event
      * @return array<string, mixed>
      */
+    /**
+     * @param array<string, mixed> $sender
+     * @return array<string, mixed>
+     */
+    public static function senderFromWire(array $sender): array
+    {
+        return [
+            'key' => $sender['key'],
+            'address' => $sender['address'],
+            'displayName' => $sender['display_name'],
+            'replyTo' => $sender['reply_to'] ?? null,
+            'domain' => $sender['domain'],
+        ];
+    }
+
     private static function eventFromWire(array $event): array
     {
         return [

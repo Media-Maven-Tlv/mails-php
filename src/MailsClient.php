@@ -15,16 +15,19 @@ final class MailsClient
     private readonly string $apiUrl;
     private readonly string $apiKey;
     private readonly ?string $from;
+    private readonly ?string $sender;
     private readonly CurlExecutor $executor;
 
     /**
-     * Each `null` falls back to the environment: `MAILS_API_URL`, `MAILS_API_KEY`, `MAILS_FROM`.
-     * `$from` is the default sender for `send` / `sendBatch` when an email has no `from`.
+     * Each `null` falls back to the environment: `MAILS_API_URL`, `MAILS_API_KEY`, `MAILS_FROM`, `MAILS_SENDER`.
+     * `$from` is the default sender address for `send` / `sendBatch` when an email has neither `from` nor `sender`.
+     * `$sender` is the default sender profile key (see {@see listSenders()}) under the same rule; it wins over `$from`.
      * `$executor` is for this package's tests; by default requests go through ext-curl.
+     * `$sender` comes last so existing positional calls keep working; pass it by name.
      *
      * @throws \InvalidArgumentException when the API URL or key is missing
      */
-    public function __construct(?string $apiUrl = null, ?string $apiKey = null, ?string $from = null, ?CurlExecutor $executor = null)
+    public function __construct(?string $apiUrl = null, ?string $apiKey = null, ?string $from = null, ?CurlExecutor $executor = null, ?string $sender = null)
     {
         $apiKey ??= self::env('MAILS_API_KEY');
         if ($apiKey === null) {
@@ -38,11 +41,12 @@ final class MailsClient
         $this->apiUrl = rtrim($apiUrl, '/');
         $this->apiKey = $apiKey;
         $this->from = $from ?? self::env('MAILS_FROM');
+        $this->sender = $sender ?? self::env('MAILS_SENDER');
         $this->executor = $executor ?? new NativeCurlExecutor();
     }
 
     /**
-     * @param array<string, mixed> $email to, subject, and optionally from, cc, bcc, replyTo, html, text, headers, tags,
+     * @param array<string, mixed> $email to, subject, and optionally from or sender (a profile key), cc, bcc, replyTo, html, text, headers, tags,
      *     attachments (each: filename, content as base64, contentType)
      * @param string|null $idempotencyKey sent as the `idempotency-key` header; repeating a request with the same key replays its outcome
      * @return array{id: string, status: string}
@@ -50,7 +54,7 @@ final class MailsClient
      */
     public function send(array $email, ?string $idempotencyKey = null): array
     {
-        return $this->request('POST', '/v1/emails', Wire::emailToWire($email, $this->from), $idempotencyKey);
+        return $this->request('POST', '/v1/emails', Wire::emailToWire($email, $this->from, $this->sender), $idempotencyKey);
     }
 
     /**
@@ -63,7 +67,7 @@ final class MailsClient
      */
     public function sendBatch(array $emails, ?string $idempotencyKey = null): array
     {
-        $body = array_map(fn (array $email) => Wire::emailToWire($email, $this->from), array_values($emails));
+        $body = array_map(fn (array $email) => Wire::emailToWire($email, $this->from, $this->sender), array_values($emails));
 
         return $this->request('POST', '/v1/emails/batch', $body, $idempotencyKey)['results'];
     }
@@ -84,6 +88,17 @@ final class MailsClient
     public function listDomains(): array
     {
         return array_map(Wire::domainFromWire(...), $this->request('GET', '/v1/domains')['data']);
+    }
+
+    /**
+     * The organization's sender profiles; `key` is what `sender` takes.
+     *
+     * @return list<array<string, mixed>> key, address, displayName, replyTo, domain
+     * @throws MailsApiException
+     */
+    public function listSenders(): array
+    {
+        return array_map(Wire::senderFromWire(...), $this->request('GET', '/v1/senders')['data']);
     }
 
     /**

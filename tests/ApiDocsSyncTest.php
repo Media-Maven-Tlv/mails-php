@@ -83,6 +83,7 @@ final class ApiDocsSyncTest extends TestCase
         $documented = $this->endpoint('POST', '/v1/emails')['request'];
         $input = [
             'from' => 'Acme <[EMAIL]>',
+            'sender' => 'noreply',
             'to' => ['[EMAIL]'],
             'cc' => ['[EMAIL]'],
             'bcc' => [],
@@ -95,7 +96,7 @@ final class ApiDocsSyncTest extends TestCase
             'attachments' => [['filename' => 'f', 'content' => 'c', 'contentType' => 'text/plain']],
         ];
 
-        $wire = Wire::emailToWire($input, null);
+        $wire = Wire::emailToWire($input, null, null);
 
         $this->assertSame(self::sortedKeys($documented), self::sortedKeys($wire));
         $this->assertSame(self::sortedKeys($documented['attachments'][0]), self::sortedKeys($wire['attachments'][0]));
@@ -116,6 +117,13 @@ final class ApiDocsSyncTest extends TestCase
         $item = $this->endpoint('GET', '/v1/domains')['response']['data'][0];
 
         $this->assertSame(self::sortedKeys($item, camel: true), self::sortedKeys(Wire::domainFromWire($item)));
+    }
+
+    public function testASenderCoversEveryFieldOfTheDocumentedSendersListItem(): void
+    {
+        $item = $this->endpoint('GET', '/v1/senders')['response']['data'][0];
+
+        $this->assertSame(self::sortedKeys($item, camel: true), self::sortedKeys(Wire::senderFromWire($item)));
     }
 
     public function testTheMessagesListIsDataAndNextCursorOfDocumentedMessages(): void

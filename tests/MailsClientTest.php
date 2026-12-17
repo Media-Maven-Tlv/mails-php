@@ -23,9 +23,9 @@ final class MailsClientTest extends TestCase
         'attachments' => [['filename' => 'a.pdf', 'content' => 'JVBERi0=', 'contentType' => 'application/pdf']],
     ];
 
-    private function client(FakeExecutor $executor, ?string $from = 'Acme <[EMAIL]>', string $url = 'https://mails.test'): MailsClient
+    private function client(FakeExecutor $executor, ?string $from = 'Acme <[EMAIL]>', string $url = 'https://mails.test', ?string $sender = null): MailsClient
     {
-        return new MailsClient($url, 'mmail_live_key', $from, $executor);
+        return new MailsClient($url, 'mmail_live_key', $from, $executor, $sender);
     }
 
     // send
@@ -164,6 +164,58 @@ final class MailsClientTest extends TestCase
             'failureReason' => null,
             'events' => [['type' => 'delivery', 'recipients' => ['[EMAIL]'], 'occurredAt' => '2026-10-22T08:00:03.000Z', 'reasonKey' => null, 'detail' => ['smtp_response' => '250 ok']]],
         ], $message);
+    }
+
+    // sender profiles
+
+    public function testTheDefaultSenderIsSentInsteadOfTheDefaultFromWhenTheEmailNamesNeither(): void
+    {
+        $executor = FakeExecutor::replying(['id' => 'msg_1', 'status' => 'queued']);
+
+        $this->client($executor, sender: 'orders')->send(['to' => ['[EMAIL]'], 'subject' => 's']);
+
+        $body = $executor->lastJson();
+        $this->assertSame('orders', $body['sender']);
+        $this->assertArrayNotHasKey('from', $body);
+    }
+
+    public function testAnExplicitFromOrSenderInTheEmailBeatsTheDefaultSender(): void
+    {
+        $executor = FakeExecutor::replying(['id' => 'msg_1', 'status' => 'queued']);
+        $client = $this->client($executor, sender: 'orders');
+
+        $client->send(['to' => ['[EMAIL]'], 'subject' => 's', 'from' => 'Other <[EMAIL]>']);
+        $this->assertSame('Other <[EMAIL]>', $executor->lastJson()['from']);
+        $this->assertArrayNotHasKey('sender', $executor->lastJson());
+
+        $client->send(['to' => ['[EMAIL]'], 'subject' => 's', 'sender' => 'billing']);
+        $this->assertSame('billing', $executor->lastJson()['sender']);
+        $this->assertArrayNotHasKey('from', $executor->lastJson());
+    }
+
+    public function testItReadsTheDefaultSenderFromTheEnvironment(): void
+    {
+        $executor = FakeExecutor::replying(['id' => 'msg_1', 'status' => 'queued']);
+        $this->withEnv(['MAILS_API_URL' => 'https://env.test', 'MAILS_API_KEY' => 'env_key', 'MAILS_FROM' => '[EMAIL]', 'MAILS_SENDER' => 'orders'], function () use ($executor): void {
+            (new MailsClient(executor: $executor))->send(['to' => ['[EMAIL]'], 'subject' => 's']);
+        });
+
+        $this->assertSame('orders', $executor->lastJson()['sender']);
+        $this->assertArrayNotHasKey('from', $executor->lastJson());
+    }
+
+    public function testListSendersUnwrapsDataAndConvertsToCamelCase(): void
+    {
+        $executor = FakeExecutor::replying(['data' => [
+            ['key' => 'orders', 'address' => 'orders@example.co.il', 'display_name' => 'Orders', 'reply_to' => null, 'domain' => 'example.co.il'],
+        ]]);
+
+        $senders = $this->client($executor)->listSenders();
+
+        $this->assertSame([
+            ['key' => 'orders', 'address' => 'orders@example.co.il', 'displayName' => 'Orders', 'replyTo' => null, 'domain' => 'example.co.il'],
+        ], $senders);
+        $this->assertSame('https://mails.test/v1/senders', $executor->last()['url']);
     }
 
     // listDomains
@@ -362,7 +414,7 @@ final class MailsClientTest extends TestCase
     /** @param array<string, string|false> $env */
     private function withEnv(array $env, callable $run): void
     {
-        $keys = ['MAILS_API_URL', 'MAILS_API_KEY', 'MAILS_FROM'];
+        $keys = ['MAILS_API_URL', 'MAILS_API_KEY', 'MAILS_FROM', 'MAILS_SENDER'];
         $saved = array_combine($keys, array_map('getenv', $keys));
         foreach ($keys as $key) {
             putenv($key . (isset($env[$key]) ? '=' . $env[$key] : ''));
