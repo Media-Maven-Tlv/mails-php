@@ -70,6 +70,10 @@ Optional keys on the same mailer: `api_url` (falls back to the `MAILS_API_URL` e
 
 Recipients and sender are taken from the message envelope. A rejected message is thrown as a Symfony `TransportException` whose previous exception is the `MailsApiException`. Custom message headers are not forwarded.
 
+## Open and click tracking
+
+Off unless you ask for it: `'track' => true` in `send()` tracks this email (a pixel, and links through Amazon's redirect); `'track' => false` turns it off even when the organization tracks by default. In Laravel, add the header `X-Maven-Track: 1` (or `0`) to the message; the transport turns it into `track` and does not send it on.
+
 ## Webhooks
 
 Maven Mails can POST a signed event to your site whenever something happens to an email (`email.delivered`, `email.bounced`, `email.complained`, ...). Add the address on the Webhooks screen; the signing secret (`whsec_...`) is shown once. Check every request on the raw body, exactly as received:

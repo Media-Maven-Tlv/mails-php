@@ -51,6 +51,10 @@ final class MailsTransport extends AbstractTransport
             'text' => $email->getTextBody(),
             'attachments' => self::attachments($email),
         ], static fn ($value) => $value !== null && $value !== []);
+        $track = self::track($email);
+        if ($track !== null) {
+            $payload['track'] = $track;
+        }
 
         try {
             $result = $this->client->send($payload);
@@ -64,6 +68,23 @@ final class MailsTransport extends AbstractTransport
     public function __toString(): string
     {
         return 'maven-mails';
+    }
+
+    /**
+     * The `X-Maven-Track` header as the API's `track`: `1`/`true` turns open and click tracking on for
+     * this email, `0`/`false` off; absent (or anything else), the organization's default. Not sent on.
+     */
+    private static function track(Email $email): ?bool
+    {
+        $header = $email->getHeaders()->get('X-Maven-Track');
+        if ($header === null) {
+            return null;
+        }
+        return match (strtolower(trim($header->getBodyAsString()))) {
+            '1', 'true', 'yes' => true,
+            '0', 'false', 'no' => false,
+            default => null,
+        };
     }
 
     /** The From header's address when it is the envelope sender (keeps the display name), else the bare envelope sender. */

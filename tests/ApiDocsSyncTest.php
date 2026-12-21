@@ -94,6 +94,7 @@ final class ApiDocsSyncTest extends TestCase
             'headers' => ['List-Unsubscribe' => '<https://x.test>'],
             'tags' => ['campaign' => 'welcome'],
             'attachments' => [['filename' => 'f', 'content' => 'c', 'contentType' => 'text/plain']],
+            'track' => false,
         ];
 
         $wire = Wire::emailToWire($input, null, null);

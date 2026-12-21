@@ -134,4 +134,19 @@ final class MailsTransportTest extends TestCase
             Facade::setFacadeApplication(null);
         }
     }
+
+    public function testTheTrackHeaderTurnsTrackingOnOrOffAndIsNotSentOn(): void
+    {
+        foreach ([['1', true], ['false', false]] as [$value, $expected]) {
+            $executor = self::accepted();
+            $email = (new Email())->from('no-reply@acme.test')->to('dana@example.test')->subject('Hi')->html('<p>Hi</p>');
+            $email->getHeaders()->addTextHeader('X-Maven-Track', $value);
+            $this->transport($executor)->send($email);
+            $this->assertSame($expected, $executor->lastJson()['track']);
+            $this->assertArrayNotHasKey('headers', $executor->lastJson());
+        }
+        $executor = self::accepted();
+        $this->transport($executor)->send((new Email())->from('no-reply@acme.test')->to('dana@example.test')->subject('Hi')->text('Hi'));
+        $this->assertArrayNotHasKey('track', $executor->lastJson());
+    }
 }

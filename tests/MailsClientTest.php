@@ -469,4 +469,11 @@ final class MailsClientTest extends TestCase
             new MailsClient(apiKey: 'k');
         });
     }
+
+    public function testTrackIsSentAsGiven(): void
+    {
+        $executor = FakeExecutor::replying(['id' => 'msg_1', 'status' => 'queued']);
+        $this->client($executor)->send(['to' => ['dana@example.test'], 'subject' => 's', 'html' => '<p>x</p>', 'track' => true]);
+        $this->assertTrue($executor->lastJson()['track']);
+    }
 }
