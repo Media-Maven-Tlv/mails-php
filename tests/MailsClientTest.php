@@ -14,8 +14,8 @@ use PHPUnit\Framework\TestCase;
 final class MailsClientTest extends TestCase
 {
     private const EMAIL = [
-        'to' => ['[EMAIL]'],
-        'replyTo' => ['[EMAIL]'],
+        'to' => ['user@example.com'],
+        'replyTo' => ['user@example.com'],
         'subject' => 'Hello',
         'text' => 'Hi',
         'headers' => ['List-Unsubscribe' => '<https://x.test/u>'],
@@ -23,7 +23,7 @@ final class MailsClientTest extends TestCase
         'attachments' => [['filename' => 'a.pdf', 'content' => 'JVBERi0=', 'contentType' => 'application/pdf']],
     ];
 
-    private function client(FakeExecutor $executor, ?string $from = 'Acme <[EMAIL]>', string $url = 'https://mails.test', ?string $sender = null): MailsClient
+    private function client(FakeExecutor $executor, ?string $from = 'Acme <user@example.com>', string $url = 'https://mails.test', ?string $sender = null): MailsClient
     {
         return new MailsClient($url, 'mmail_live_key', $from, $executor, $sender);
     }
@@ -43,13 +43,13 @@ final class MailsClientTest extends TestCase
         $this->assertSame('Bearer mmail_live_key', $request['headers']['authorization']);
         $this->assertSame('application/json', $request['headers']['content-type']);
         $this->assertSame([
-            'to' => ['[EMAIL]'],
+            'to' => ['user@example.com'],
             'subject' => 'Hello',
             'text' => 'Hi',
             'headers' => ['List-Unsubscribe' => '<https://x.test/u>'],
             'tags' => ['campaignId' => 'welcome'], // sender data: keys are not rewritten
-            'from' => 'Acme <[EMAIL]>',
-            'reply_to' => ['[EMAIL]'],
+            'from' => 'Acme <user@example.com>',
+            'reply_to' => ['user@example.com'],
             'attachments' => [['filename' => 'a.pdf', 'content' => 'JVBERi0=', 'content_type' => 'application/pdf']],
         ], $executor->lastJson());
     }
@@ -57,22 +57,22 @@ final class MailsClientTest extends TestCase
     public function testSendOmitsFromWhenNeitherGivenNorConfigured(): void
     {
         $executor = FakeExecutor::replying(['id' => 'msg_1', 'status' => 'queued']);
-        $this->client($executor, from: null)->send(['to' => ['[EMAIL]'], 'subject' => 's']);
-        $this->assertSame(['to' => ['[EMAIL]'], 'subject' => 's'], $executor->lastJson());
+        $this->client($executor, from: null)->send(['to' => ['user@example.com'], 'subject' => 's']);
+        $this->assertSame(['to' => ['user@example.com'], 'subject' => 's'], $executor->lastJson());
     }
 
     public function testEmptyHeadersAndTagsAreLeftOutSoTheyNeverEncodeAsJsonLists(): void
     {
         $executor = FakeExecutor::replying(['id' => 'msg_1', 'status' => 'queued']);
-        $this->client($executor, from: null)->send(['to' => ['[EMAIL]'], 'subject' => 's', 'headers' => [], 'tags' => []]);
-        $this->assertSame(['to' => ['[EMAIL]'], 'subject' => 's'], $executor->lastJson());
+        $this->client($executor, from: null)->send(['to' => ['user@example.com'], 'subject' => 's', 'headers' => [], 'tags' => []]);
+        $this->assertSame(['to' => ['user@example.com'], 'subject' => 's'], $executor->lastJson());
     }
 
     public function testSendPrefersAnExplicitFromOverTheConfiguredDefault(): void
     {
         $executor = FakeExecutor::replying(['id' => 'msg_1', 'status' => 'queued']);
-        $this->client($executor)->send([...self::EMAIL, 'from' => 'Other <[EMAIL]>']);
-        $this->assertSame('Other <[EMAIL]>', $executor->lastJson()['from']);
+        $this->client($executor)->send([...self::EMAIL, 'from' => 'Other <user@example.com>']);
+        $this->assertSame('Other <user@example.com>', $executor->lastJson()['from']);
     }
 
     public function testSendSendsTheIdempotencyHeaderOnlyWhenGivenAKey(): void
@@ -112,9 +112,9 @@ final class MailsClientTest extends TestCase
         $this->assertSame('batch-1', $request['headers']['idempotency-key']);
         $body = $executor->lastJson();
         $this->assertCount(2, $body);
-        $this->assertSame('Acme <[EMAIL]>', $body[1]['from']);
+        $this->assertSame('Acme <user@example.com>', $body[1]['from']);
         $this->assertSame(['bad'], $body[1]['to']);
-        $this->assertSame(['[EMAIL]'], $body[1]['reply_to']);
+        $this->assertSame(['user@example.com'], $body[1]['reply_to']);
     }
 
     // get
@@ -123,8 +123,8 @@ final class MailsClientTest extends TestCase
     {
         $executor = FakeExecutor::replying([
             'id' => 'msg 1',
-            'from' => '[EMAIL]',
-            'to' => ['[EMAIL]'],
+            'from' => 'user@example.com',
+            'to' => ['user@example.com'],
             'cc' => [],
             'bcc' => [],
             'subject' => 'Hello',
@@ -137,7 +137,7 @@ final class MailsClientTest extends TestCase
             'created_at' => '2026-10-22T08:00:00.000Z',
             'last_event_at' => '2026-10-22T08:00:03.000Z',
             'failure_reason' => null,
-            'events' => [['type' => 'delivery', 'recipients' => ['[EMAIL]'], 'occurred_at' => '2026-10-22T08:00:03.000Z', 'reason_key' => null, 'detail' => ['smtp_response' => '250 ok']]],
+            'events' => [['type' => 'delivery', 'recipients' => ['user@example.com'], 'occurred_at' => '2026-10-22T08:00:03.000Z', 'reason_key' => null, 'detail' => ['smtp_response' => '250 ok']]],
         ]);
 
         $message = $this->client($executor)->get('msg 1');
@@ -148,8 +148,8 @@ final class MailsClientTest extends TestCase
         $this->assertArrayNotHasKey('content-type', $executor->last()['headers']);
         $this->assertSame([
             'id' => 'msg 1',
-            'from' => '[EMAIL]',
-            'to' => ['[EMAIL]'],
+            'from' => 'user@example.com',
+            'to' => ['user@example.com'],
             'cc' => [],
             'bcc' => [],
             'subject' => 'Hello',
@@ -162,7 +162,7 @@ final class MailsClientTest extends TestCase
             'createdAt' => '2026-10-22T08:00:00.000Z',
             'lastEventAt' => '2026-10-22T08:00:03.000Z',
             'failureReason' => null,
-            'events' => [['type' => 'delivery', 'recipients' => ['[EMAIL]'], 'occurredAt' => '2026-10-22T08:00:03.000Z', 'reasonKey' => null, 'detail' => ['smtp_response' => '250 ok']]],
+            'events' => [['type' => 'delivery', 'recipients' => ['user@example.com'], 'occurredAt' => '2026-10-22T08:00:03.000Z', 'reasonKey' => null, 'detail' => ['smtp_response' => '250 ok']]],
         ], $message);
     }
 
@@ -172,7 +172,7 @@ final class MailsClientTest extends TestCase
     {
         $executor = FakeExecutor::replying(['id' => 'msg_1', 'status' => 'queued']);
 
-        $this->client($executor, sender: 'orders')->send(['to' => ['[EMAIL]'], 'subject' => 's']);
+        $this->client($executor, sender: 'orders')->send(['to' => ['user@example.com'], 'subject' => 's']);
 
         $body = $executor->lastJson();
         $this->assertSame('orders', $body['sender']);
@@ -184,11 +184,11 @@ final class MailsClientTest extends TestCase
         $executor = FakeExecutor::replying(['id' => 'msg_1', 'status' => 'queued']);
         $client = $this->client($executor, sender: 'orders');
 
-        $client->send(['to' => ['[EMAIL]'], 'subject' => 's', 'from' => 'Other <[EMAIL]>']);
-        $this->assertSame('Other <[EMAIL]>', $executor->lastJson()['from']);
+        $client->send(['to' => ['user@example.com'], 'subject' => 's', 'from' => 'Other <user@example.com>']);
+        $this->assertSame('Other <user@example.com>', $executor->lastJson()['from']);
         $this->assertArrayNotHasKey('sender', $executor->lastJson());
 
-        $client->send(['to' => ['[EMAIL]'], 'subject' => 's', 'sender' => 'billing']);
+        $client->send(['to' => ['user@example.com'], 'subject' => 's', 'sender' => 'billing']);
         $this->assertSame('billing', $executor->lastJson()['sender']);
         $this->assertArrayNotHasKey('from', $executor->lastJson());
     }
@@ -196,8 +196,8 @@ final class MailsClientTest extends TestCase
     public function testItReadsTheDefaultSenderFromTheEnvironment(): void
     {
         $executor = FakeExecutor::replying(['id' => 'msg_1', 'status' => 'queued']);
-        $this->withEnv(['MAILS_API_URL' => 'https://env.test', 'MAILS_API_KEY' => 'env_key', 'MAILS_FROM' => '[EMAIL]', 'MAILS_SENDER' => 'orders'], function () use ($executor): void {
-            (new MailsClient(executor: $executor))->send(['to' => ['[EMAIL]'], 'subject' => 's']);
+        $this->withEnv(['MAILS_API_URL' => 'https://env.test', 'MAILS_API_KEY' => 'env_key', 'MAILS_FROM' => 'user@example.com', 'MAILS_SENDER' => 'orders'], function () use ($executor): void {
+            (new MailsClient(executor: $executor))->send(['to' => ['user@example.com'], 'subject' => 's']);
         });
 
         $this->assertSame('orders', $executor->lastJson()['sender']);
@@ -239,7 +239,7 @@ final class MailsClientTest extends TestCase
     private function listItem(): array
     {
         return [
-            'id' => 'msg_1', 'from' => '[EMAIL]', 'to' => ['[EMAIL]'], 'cc' => [], 'bcc' => [], 'subject' => 'Hello',
+            'id' => 'msg_1', 'from' => 'user@example.com', 'to' => ['user@example.com'], 'cc' => [], 'bcc' => [], 'subject' => 'Hello',
             'status' => 'sent', 'source' => 'api', 'smtp_connection_id' => null, 'recipient_count' => 1, 'attachment_count' => 0,
             'tags' => [], 'created_at' => '2026-10-22T08:00:00.000Z', 'last_event_at' => null, 'failure_reason' => null,
         ];
@@ -249,13 +249,13 @@ final class MailsClientTest extends TestCase
     {
         $executor = FakeExecutor::replying(['data' => [], 'next_cursor' => null]);
 
-        $this->client($executor)->listMessages(['from' => 'Acme <[EMAIL]>', 'status' => 'bounced', 'limit' => 25, 'cursor' => null]);
+        $this->client($executor)->listMessages(['from' => 'Acme <user@example.com>', 'status' => 'bounced', 'limit' => 25, 'cursor' => null]);
 
         $this->assertSame('GET', $executor->last()['method']);
         $url = $executor->last()['url'];
         $this->assertStringStartsWith('https://mails.test/v1/emails?', $url);
         parse_str(substr($url, strlen('https://mails.test/v1/emails?')), $query);
-        $this->assertSame(['from' => 'Acme <[EMAIL]>', 'status' => 'bounced', 'limit' => '25'], $query);
+        $this->assertSame(['from' => 'Acme <user@example.com>', 'status' => 'bounced', 'limit' => '25'], $query);
     }
 
     public function testListMessagesWithNoFiltersSendsNoQueryString(): void
@@ -431,25 +431,25 @@ final class MailsClientTest extends TestCase
     public function testItReadsUrlKeyAndFromFromTheEnvironment(): void
     {
         $executor = FakeExecutor::replying(['id' => 'msg_1', 'status' => 'queued']);
-        $this->withEnv(['MAILS_API_URL' => 'https://env.test', 'MAILS_API_KEY' => 'env_key', 'MAILS_FROM' => '[EMAIL]'], function () use ($executor): void {
-            (new MailsClient(executor: $executor))->send(['to' => ['[EMAIL]'], 'subject' => 's']);
+        $this->withEnv(['MAILS_API_URL' => 'https://env.test', 'MAILS_API_KEY' => 'env_key', 'MAILS_FROM' => 'user@example.com'], function () use ($executor): void {
+            (new MailsClient(executor: $executor))->send(['to' => ['user@example.com'], 'subject' => 's']);
         });
 
         $this->assertSame('https://env.test/v1/emails', $executor->last()['url']);
         $this->assertSame('Bearer env_key', $executor->last()['headers']['authorization']);
-        $this->assertSame('[EMAIL]', $executor->lastJson()['from']);
+        $this->assertSame('user@example.com', $executor->lastJson()['from']);
     }
 
     public function testExplicitArgumentsWinOverTheEnvironment(): void
     {
         $executor = FakeExecutor::replying(['id' => 'msg_1', 'status' => 'queued']);
-        $this->withEnv(['MAILS_API_URL' => 'https://env.test', 'MAILS_API_KEY' => 'env_key', 'MAILS_FROM' => '[EMAIL]'], function () use ($executor): void {
-            (new MailsClient('https://mails.test', 'explicit_key', 'Acme <[EMAIL]>', $executor))->send(['to' => ['[EMAIL]'], 'subject' => 's']);
+        $this->withEnv(['MAILS_API_URL' => 'https://env.test', 'MAILS_API_KEY' => 'env_key', 'MAILS_FROM' => 'user@example.com'], function () use ($executor): void {
+            (new MailsClient('https://mails.test', 'explicit_key', 'Acme <user@example.com>', $executor))->send(['to' => ['user@example.com'], 'subject' => 's']);
         });
 
         $this->assertSame('https://mails.test/v1/emails', $executor->last()['url']);
         $this->assertSame('Bearer explicit_key', $executor->last()['headers']['authorization']);
-        $this->assertSame('Acme <[EMAIL]>', $executor->lastJson()['from']);
+        $this->assertSame('Acme <user@example.com>', $executor->lastJson()['from']);
     }
 
     public function testItThrowsWhenNoKeyIsGivenOrInTheEnvironment(): void

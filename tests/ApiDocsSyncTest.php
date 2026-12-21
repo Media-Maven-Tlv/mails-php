@@ -82,12 +82,12 @@ final class ApiDocsSyncTest extends TestCase
     {
         $documented = $this->endpoint('POST', '/v1/emails')['request'];
         $input = [
-            'from' => 'Acme <[EMAIL]>',
+            'from' => 'Acme <user@example.com>',
             'sender' => 'noreply',
-            'to' => ['[EMAIL]'],
-            'cc' => ['[EMAIL]'],
+            'to' => ['user@example.com'],
+            'cc' => ['user@example.com'],
             'bcc' => [],
-            'replyTo' => ['[EMAIL]'],
+            'replyTo' => ['user@example.com'],
             'subject' => 's',
             'html' => '<p>h</p>',
             'text' => 't',

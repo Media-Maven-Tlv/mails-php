@@ -8,9 +8,17 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\ServiceProvider;
 use MediaMaven\Mails\MailsClient;
 
-/** Registers the `maven-mails` mail transport; setup is described in the package README (Laravel section). */
+/**
+ * Registers the `maven-mails` mail transport, and the `mails` config VerifyMailsWebhook reads
+ * (`MAILS_WEBHOOK_SECRET`); setup is described in the package README (Laravel section).
+ */
 final class MailsServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        $this->mergeConfigFrom(__DIR__ . '/../../config/mails.php', 'mails');
+    }
+
     public function boot(): void
     {
         Mail::extend('maven-mails', fn (array $config) => new MailsTransport(

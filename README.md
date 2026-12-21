@@ -70,6 +70,39 @@ Optional keys on the same mailer: `api_url` (falls back to the `MAILS_API_URL` e
 
 Recipients and sender are taken from the message envelope. A rejected message is thrown as a Symfony `TransportException` whose previous exception is the `MailsApiException`. Custom message headers are not forwarded.
 
+## Webhooks
+
+Maven Mails can POST a signed event to your site whenever something happens to an email (`email.delivered`, `email.bounced`, `email.complained`, ...). Add the address on the Webhooks screen; the signing secret (`whsec_...`) is shown once. Check every request on the raw body, exactly as received:
+
+```php
+use MediaMaven\Mails\Webhook;
+use MediaMaven\Mails\WebhookVerificationException;
+
+try {
+    $event = Webhook::verify(file_get_contents('php://input'), getallheaders(), getenv('MAILS_WEBHOOK_SECRET'));
+} catch (WebhookVerificationException $e) {
+    http_response_code(400); // $e->errorCode: 'invalid_signature', 'timestamp_out_of_range', 'missing_headers', ...
+    exit;
+}
+if ($event['type'] === 'email.bounced') {
+    // $event['data']['recipients'], $event['data']['reason_key'], $event['data']['tags'] ...
+}
+```
+
+In Laravel, put the secret in `.env` as `MAILS_WEBHOOK_SECRET` and protect the route with the middleware; the verified event is on the request:
+
+```php
+use MediaMaven\Mails\Laravel\VerifyMailsWebhook;
+
+Route::post('/webhooks/mails', function (Request $request) {
+    $event = $request->attributes->get('mails_webhook');
+    // ...
+    return response()->noContent();
+})->middleware(VerifyMailsWebhook::class)->withoutMiddleware(VerifyCsrfToken::class);
+```
+
+A request that does not verify is answered 400 with `{"error": "<reason>"}` and never reaches the route. Requests more than 5 minutes old are refused. During a secret rotation requests carry two signatures, so the old and the new secret both verify. An event can arrive more than once and out of order: use `$event['id']` (the `webhook-id` header) to skip repeats. Answer with any 2xx within 10 seconds; anything else is retried for about two days.
+
 ## Development
 
 ```

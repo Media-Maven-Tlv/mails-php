@@ -47,7 +47,7 @@ final class NativeCurlExecutorTest extends TestCase
 
     private function client(): MailsClient
     {
-        return new MailsClient('http://127.0.0.1:' . self::$port, 'live_key', '[EMAIL]');
+        return new MailsClient('http://127.0.0.1:' . self::$port, 'live_key', 'user@example.com');
     }
 
     public function testItSendsMethodHeadersAndBodyOverRealCurl(): void
